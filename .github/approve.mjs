@@ -26,8 +26,11 @@ export function validateICO(b){
       else check(['sRGB','gAMA','pHYs','cHRM'].includes(type),'unexpected metadata')
       p=q+4
     }
-    const expected=n*(4*n+1)
-    check(done&&inflateSync(Buffer.concat(parts),{maxOutputLength:expected}).length===expected,'pixel data')
+    const stride=4*n+1,expected=n*stride
+    check(done,'missing IEND')
+    const pixels=inflateSync(Buffer.concat(parts),{maxOutputLength:expected})
+    check(pixels.length===expected,'pixel data')
+    for(let row=0;row<n;row++)check(pixels[row*stride]<=4,'PNG filter')
     offset=end
   }
   check(offset===b.length,'trailing bytes')
@@ -55,24 +58,31 @@ async function api(path,body){
   check(res.ok,'GitHub HTTP '+res.status)
   return res.json()
 }
-async function processPR(number){
-  const url='pulls/'+number,pr=await api(url)
+function matchingEntries(tree,filename){
+  check(tree.truncated===false&&Array.isArray(tree.tree),'incomplete tree')
+  return tree.tree.filter(e=>e.path.toLowerCase()===filename.toLowerCase())
+}
+
+export async function processPR(number,request=api){
+  const url='pulls/'+number,pr=await request(url)
   if(pr.draft||pr.commits!==1||pr.changed_files!==1)return
-  const reviews=await api(url+'/reviews?per_page=100'),role=new Map()
+  const reviews=await request(url+'/reviews?per_page=100'),role=new Map()
   if(!reviews.length||reviews.length>=100)return
   for(const r of reviews)if(r.state==='APPROVED'&&r.commit_id===pr.head.sha)
-    role.set(r.user.login,(await api('collaborators/'+encodeURIComponent(r.user.login)+'/permission')).permission)
-  const files=await api(url+'/files')
+    role.set(r.user.login,(await request('collaborators/'+encodeURIComponent(r.user.login)+'/permission')).permission)
+  const files=await request(url+'/files')
   if(!eligible(pr,files,reviews,role))return
-  const file=files[0],tree=await api('git/trees/'+pr.head.sha+'?recursive=1')
-  check(!tree.truncated,'incomplete tree')
-  const entries=tree.tree.filter(e=>e.path.toLowerCase()===file.filename.toLowerCase())
+  const file=files[0],tree=await request('git/trees/'+pr.head.sha+'?recursive=1')
+  const entries=matchingEntries(tree,file.filename)
   check(entries.length===1&&entries[0].mode==='100644'&&entries[0].sha===file.sha&&entries[0].size<=1048576,'duplicate or invalid file')
-  const blob=await api('git/blobs/'+file.sha)
+  const blob=await request('git/blobs/'+file.sha)
   validateICO(Buffer.from(blob.content,'base64'))
-  const current=await api(url+'/reviews?per_page=100')
+  const current=await request(url+'/reviews?per_page=100')
   check(current.length<100&&eligible(pr,files,current,role),'review changed')
-  const result=await api(url+'/merge',{sha:pr.head.sha,merge_method:'squash',commit_title:'Add reviewed icon (#'+number+')',commit_message:''})
+  // A previous merge in this run may have added a case variant absent from the PR.
+  const main=await request('git/trees/main?recursive=1')
+  check(matchingEntries(main,file.filename).length===0,'duplicate on main')
+  const result=await request(url+'/merge',{sha:pr.head.sha,merge_method:'squash',commit_title:'Add reviewed icon (#'+number+')',commit_message:''})
   check(result.merged,'not merged')
   console.log('Merged #'+number)
 }
