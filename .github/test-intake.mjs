@@ -1,0 +1,73 @@
+import {crc32,deflateSync,inflateSync} from 'node:zlib'
+import {eligible,validateICO,processPR} from './approve.mjs'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+const pr={state:'open',base:{ref:'main'},head:{ref:'icon/'+'a'.repeat(32),sha:'abc'},user:{login:'author'},commits:1,changed_files:1}
+const review={state:'APPROVED',commit_id:'abc',user:{login:'maintainer'}}
+const files=[{filename:'Icons/New.ico',status:'added'}]
+const role=new Map([['maintainer','write']])
+assert(eligible(pr,files,[review],role))
+assert(!eligible(pr,files,[],role))
+assert(!eligible(pr,files,[review],new Map()))
+assert(!eligible(pr,files,[{...review,commit_id:'old'}],role))
+assert(!eligible(pr,files,[review,{...review,state:'DISMISSED'}],role))
+assert(!eligible(pr,[{...files[0],status:'modified'}],[review],role))
+assert(!eligible(pr,[{...files[0],filename:'Icons/../evil.ico'}],[review],role))
+assert(!eligible({...pr,user:review.user},files,[review],role))
+const b=fs.readFileSync('Icons/微信.ico')
+validateICO(b)
+const damaged=Buffer.from(b); damaged[256]^=1
+assert.throws(()=>validateICO(damaged))
+
+// Replace the first layer's IDAT and repair the directory so only the filter is invalid.
+function withFilter(filter){
+  let start=b.readUInt32LE(18)+8
+  while(b.toString('ascii',start+4,start+8)!=='IDAT')start+=12+b.readUInt32BE(start)
+  const end=start+12+b.readUInt32BE(start)
+  const pixels=inflateSync(b.subarray(start+8,end-4))
+  assert.equal(pixels.length,16*65)
+  pixels[15*65]=filter
+  const data=deflateSync(pixels)
+  const chunk=Buffer.alloc(data.length+12)
+  chunk.writeUInt32BE(data.length)
+  chunk.write('IDAT',4)
+  data.copy(chunk,8)
+  chunk.writeUInt32BE(crc32(chunk.subarray(4,-4)),chunk.length-4)
+  const out=Buffer.concat([b.subarray(0,start),chunk,b.subarray(end)])
+  const delta=out.length-b.length
+  out.writeUInt32LE(b.readUInt32LE(14)+delta,14)
+  for(let k=34;k<166;k+=16)out.writeUInt32LE(b.readUInt32LE(k)+delta,k)
+  return out
+}
+for(let filter=0;filter<=4;filter++)validateICO(withFilter(filter))
+assert.throws(()=>validateICO(withFilter(5)),/PNG filter/)
+
+let main={truncated:false,tree:[]}
+const merged=[]
+async function mock(path,body){
+  if(path==='git/trees/main?recursive=1')return main
+  if(path==='collaborators/maintainer/permission')return {permission:'write'}
+  if(path==='git/blobs/blob')return {content:b.toString('base64')}
+  const number=Number(path.match(/[0-9]+/)[0])
+  const filename=number===1?'Icons/New.ico':'Icons/NEW.ico'
+  const sha='head'+number
+  if(path==='pulls/'+number)return {...pr,head:{...pr.head,sha}}
+  if(path==='pulls/'+number+'/reviews?per_page=100')return [{...review,commit_id:sha}]
+  if(path==='pulls/'+number+'/files')return [{filename,status:'added',sha:'blob'}]
+  if(path==='git/trees/'+sha+'?recursive=1')
+    return {truncated:false,tree:[{path:filename,mode:'100644',sha:'blob',size:b.length}]}
+  if(path==='pulls/'+number+'/merge'){
+    assert.equal(body.sha,sha)
+    merged.push(number)
+    main={truncated:false,tree:[{path:filename}]}
+    return {merged:true}
+  }
+  assert.fail(path)
+}
+await processPR(1,mock)
+await assert.rejects(processPR(2,mock),/duplicate on main/)
+await assert.rejects(processPR(1,mock),/duplicate on main/)
+for(main of [{truncated:true,tree:[]},{tree:[]},{truncated:false}])
+  await assert.rejects(processPR(2,mock),/incomplete tree/)
+assert.deepEqual(merged,[1])
+console.log('Icon intake tests passed')
