@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Drawing;
 using System.Drawing.Imaging;
@@ -7,10 +7,10 @@ using System.Collections.Generic;
 // Local 4x super-resolution: orientation-binned ridge regression on 5x5 patches.
 static class GameSR {
  // Curated previews are recognized by pixel content, independent of shortcut names.
- public static Bitmap ApprovedMatch(Bitmap source){
- var asm=typeof(GameSR).Assembly;
+ public static Bitmap ApprovedMatch(Bitmap source,string library){
+ string path=Path.Combine(library,"GameArt.png");if(!File.Exists(path))return null;try{
  using(var thumb=new Bitmap(source,16,16)){
- for(int i=0;i<3;i++)using(var stream=asm.GetManifestResourceStream("Sample"+i)){
+ for(int i=0;i<3;i++)using(var stream=File.OpenRead(Path.Combine(library,"assets",new[]{"155.png","168.png","173.png"}[i]))){
  if(stream==null)continue;
  using(var refImage=new Bitmap(stream))using(var small=new Bitmap(refImage,16,16)){
  int err=0;
@@ -18,10 +18,10 @@ static class GameSR {
  var p=thumb.GetPixel(x,y);var q=small.GetPixel(x,y);
  err+=Math.Abs(p.A-q.A)+Math.Abs(p.R*p.A-q.R*q.A)/255+Math.Abs(p.G*p.A-q.G*q.A)/255+Math.Abs(p.B*p.A-q.B*q.A)/255;}
  if(err>16*16*4*7)continue;
- using(var file=asm.GetManifestResourceStream("GameArt"))using(var atlas=new Bitmap(file)){
+ using(var file=File.OpenRead(path))using(var atlas=new Bitmap(file)){
  var rect=i==0?new Rectangle(25,14,697,697):new Rectangle(i==1?746:1470,21,680,680);
  return atlas.Clone(rect,PixelFormat.Format32bppArgb);}}}}
- return null;}
+ return null;}catch(IOException){return null;}catch(ArgumentException){return null;}catch(UnauthorizedAccessException){return null;}}
  static int Bin(double[] x){
  double dx=x[13]-x[11],dy=x[17]-x[7];
  return dx*dx+dy*dy<100?8:((int)Math.Floor(Math.Atan2(dy,dx)*8/Math.PI+8.5))%8;

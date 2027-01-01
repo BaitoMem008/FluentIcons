@@ -40,7 +40,7 @@ partial class Studio {
  try{if(File.Exists(ApiPath()))return ConfigJson.Deserialize<ApiConfig>(Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(ApiPath()),null,DataProtectionScope.CurrentUser)));}catch{}
  var url=GameOption("ENDPOINT");var model=GameOption("MODEL");
  if(url!=""&&model!="")return new ApiConfig{Kind=url=="openai"?1:0,Url=url=="openai"?"https://api.openai.com/v1":url,Model=model,Auto=true};
- return new ApiConfig{Url="http://localhost:8000/v1",Model="local-model"};}
+ return new ApiConfig{Kind=1,Url="https://api.openai.com/v1",Model="gpt-image-2.5-flare",Auto=false};}
  static ApiConfig savedApi;static ApiConfig api{get{return savedApi??(savedApi=ReadApi());}set{savedApi=value;}}
  static void PersistApi(ApiConfig c){
  c.BaseUrl();if(c.Model.Trim()=="")throw new Exception("请填写图像编辑模型名");
