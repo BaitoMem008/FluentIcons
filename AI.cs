@@ -10,7 +10,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Web.Script.Serialization;
 partial class Studio {
- static string CreativeBrief(string subject){return "为"+subject+"重新设计图标。先取意、取形、取色。理解主要用途，提炼最有辨识度的轮廓和一两个特征，把品牌色用在主体上。构思三种方向，只画最适合的一种：实物隐喻，用熟悉物件表达功能。品牌解构，让标志本身独立成形。创意融合，让品牌符号自然成为物件的一部分。优先选择缩小后好认、部件少、能与同类区分的方案。只输出一枚图标，不画方案对照或说明。采用 Windows 11 Fluent 风格，正视构图，轻盈、通透、哑光、克制。先让纯色剪影成立，再用两三块色面、折面或遮挡表现厚度。左上柔和漫射光，渐变平缓，交叠处只留窄而浅的带色接触阴影。保留品牌色的鲜明度。避免球面亮斑、亮边、厚倒角、拉丝纹和发黑的外阴影。正圆同心，结构完整。透明正方形 PNG，主体最长边约占 91%，不要通用底板和额外文字。32 px 仍能认出品牌，16 px 保留核心剪影。";}
+ static string CreativeBrief(string subject){return DesignPrompts.Software(subject);}
  static string SavedArt(Item a){
  if(a.path==null)return null;
  string d=Path.Combine(data,"Redraw",Path.GetFileNameWithoutExtension(OverrideFile(a)));
@@ -40,7 +40,7 @@ partial class Studio {
  for(int j=0;j<2;j++){int n=j==0?124:32;var img=new Image{Width=n,Height=n,Margin=new Thickness(3),Stretch=Stretch.Uniform,Source=i==0?src:i==1?refArt:null};RenderOptions.SetBitmapScalingMode(img,BitmapScalingMode.HighQuality);pics[i*2+j]=img;box.Children.Add(img);}
  backgrounds[i]=new Border{Child=box,Padding=new Thickness(6),Background=Color("card"),Margin=new Thickness(4),CornerRadius=new CornerRadius(10)};gridAI.Children.Add(backgrounds[i]);}
  var row=new WrapPanel{Margin=new Thickness(0,10,0,8)};root.Children.Add(row);
- var note=Label(api.Model,13);row.Children.Add(Btn("AI 接口",()=>{ApiSettings(dlg);note.Text=api.Model;}));row.Children.Add(note); var prompt=new TextBox{Text=a.game?"高清修复这张游戏图标。保持原画构图、人物表情、发型、颜色和字形，恢复流畅线条与清晰轮廓。保留原有透明区域。不要加边框、文字或水印。":CreativeBrief(name),TextWrapping=TextWrapping.Wrap,Height=74,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Margin=new Thickness(0,8,0,6),Padding=new Thickness(6)};root.Children.Add(prompt);
+ var note=Label(api.Model,13);row.Children.Add(Btn("AI 接口",()=>{ApiSettings(dlg);note.Text=api.Model;}));row.Children.Add(note); var prompt=new TextBox{Text=a.game?DesignPrompts.Game(null):CreativeBrief(name),TextWrapping=TextWrapping.Wrap,Height=74,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Margin=new Thickness(0,8,0,6),Padding=new Thickness(6)};root.Children.Add(prompt);
  var options=new WrapPanel();root.Children.Add(options);
  var reference=Choice("同时提供图库稿作参考",false);reference.IsEnabled=refArt!=null;options.Children.Add(reference);
  bool light=false;options.Children.Add(Btn("切换预览底色",()=>{light=!light;foreach(var b in backgrounds){b.Background=light?Brushes.White:Brushes.Black;((TextBlock)((StackPanel)b.Child).Children[0]).Foreground=light?Brushes.Black:Brushes.White;}}));
@@ -95,11 +95,11 @@ partial class Studio {
  string failure="";
  if(cfg.Auto&&host!=""&&model!=""){
  try{
- string key;using(var sha=System.Security.Cryptography.SHA256.Create())key=BitConverter.ToString(sha.ComputeHash(source.Concat(System.Text.Encoding.UTF8.GetBytes("|sr1|"+host+"|"+model)).ToArray())).Replace("-","");
+ string brief=DesignPrompts.Game(mode);string key;using(var sha=System.Security.Cryptography.SHA256.Create())key=BitConverter.ToString(sha.ComputeHash(source.Concat(System.Text.Encoding.UTF8.GetBytes("|sr2|"+cfg.Kind+"|"+host+"|"+model+"|"+brief)).ToArray())).Replace("-","");
  var dir=Path.Combine(data,"GameSR");Directory.CreateDirectory(dir);var file=Path.Combine(dir,key+".png");
  bool cached=File.Exists(file);
  var candidate=cached?File.ReadAllBytes(file):await SendEdit(cfg,
- "Restore one low resolution game icon to a crisp high resolution square PNG. Preserve the exact composition, crop, lettering, expression, hairstyle, palette, art style and geometry. No additional text or ornament. "+(mode=="free"?"Preserve transparent silhouette.":mode=="original"?"Keep the existing frame.":"Fill the entire square edge to edge, no corners or added frame."),source,null,token).ConfigureAwait(false);
+ brief,source,null,token).ConfigureAwait(false);
  try{
  ValidateArt(candidate);
  using(var m=new MemoryStream(candidate))using(var image=new System.Drawing.Bitmap(m))
