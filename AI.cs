@@ -50,7 +50,7 @@ partial class Studio {
  var use=Btn("选用重绘稿",()=>{a.next=Remember(a,candidate);if(a.game)QueueGame(a,false);a.selected=true;a.reason="AI 重绘";dlg.Close();owner.Close();},true);
  var save=Btn("导出 ICO",()=>{var f=new Microsoft.Win32.SaveFileDialog{Filter="多尺寸 ICO|*.ico",FileName=name+"-Fluent.ico"};if(f.ShowDialog(dlg)==true)File.Copy(candidate,f.FileName,true);});
  save.IsEnabled=use.IsEnabled=false;
- Action<byte[]> show=bytes=>{var img=ValidateArt(bytes);string file;if(a.game){using(var m=new MemoryStream(PngData(src)))using(var original=new System.Drawing.Bitmap(m))using(var r=new MemoryStream(bytes))using(var edited=new System.Drawing.Bitmap(r)){byte[] preview;file=SaveGame(Render.ExportGame(edited,Render.Choose(original),out preview));}}else file=EncodeIcon(img);var big=Bitmap(file,256);if(big==null)throw new Exception("图标编码失败");candidate=file;pics[4].Source=big;pics[5].Source=Bitmap(file,32);save.IsEnabled=use.IsEnabled=true;message.Text="已生成 10 种尺寸   ·   16 至 256 px";};
+ Action<byte[]> show=bytes=>{var img=ValidateArt(bytes);string warning=IconQuality.Source(img,a.game);bool circle=false;string file;if(a.game){using(var m=new MemoryStream(PngData(src)))using(var original=new System.Drawing.Bitmap(m))using(var r=new MemoryStream(bytes))using(var edited=new System.Drawing.Bitmap(r)){byte[] preview;string shape=Render.Choose(original);circle=shape=="c";file=SaveGame(Render.ExportGame(edited,shape,out preview));}}else file=EncodeIcon(img);IconQuality.CheckIco(File.ReadAllBytes(file),circle);var big=Bitmap(file,256);if(big==null)throw new Exception("图标编码失败");candidate=file;pics[4].Source=big;pics[5].Source=Bitmap(file,32);save.IsEnabled=use.IsEnabled=true;message.Text="已检查 10 种尺寸   ·   16 至 256 px   "+warning;};
  message.Text="等待生成或导入";
  var import=Btn("导入 PNG",()=>{var f=new Microsoft.Win32.OpenFileDialog{Filter="PNG|*.png"};if(f.ShowDialog(dlg)==true)show(File.ReadAllBytes(f.FileName));});
  var run=Btn("开始重绘",()=>{},true);actions.Children.Add(run);actions.Children.Add(import);actions.Children.Add(save);actions.Children.Add(use);
@@ -88,7 +88,7 @@ partial class Studio {
  try{
  using(var stream=new MemoryStream(source))using(var b=new System.Drawing.Bitmap(stream)){
  var result=new GameResult();string mode=Render.Choose(b);result.Mode=mode;result.Label=GameLabel(mode);
- using(var art=GameSR.ApprovedMatch(b))if(art!=null){result.Icon=Render.ExportGame(art,"original",out result.Preview);result.Label+=" · AI 重绘（本地高清稿）";return result;}
+ using(var art=GameSR.ApprovedMatch(b,lib))if(art!=null){result.Icon=Render.ExportGame(art,"original",out result.Preview);IconQuality.CheckIco(result.Icon,false);result.Label+=" · AI 重绘（本地高清稿）";return result;}
  int n=GameSR.Resolution(b);byte[] restored=null;
  if(n>0){
  var cfg=api;string host=cfg.Url,model=cfg.Model;
@@ -101,7 +101,7 @@ partial class Studio {
  var candidate=cached?File.ReadAllBytes(file):await SendEdit(cfg,
  brief,source,null,token).ConfigureAwait(false);
  try{
- ValidateArt(candidate);
+ string warning=IconQuality.Source(ValidateArt(candidate),true);if(warning!="")throw new InvalidDataException(warning);
  using(var m=new MemoryStream(candidate))using(var image=new System.Drawing.Bitmap(m))
  if(!SimilarGame(b,image,mode))throw new Exception("构图不符");
  }catch{if(cached)File.Delete(file);throw;}
@@ -114,6 +114,6 @@ partial class Studio {
  token.ThrowIfCancellationRequested();
  if(restored==null)result.Icon=Render.ExportGame(b,mode,out result.Preview);
  else using(var ms=new MemoryStream(restored))using(var img=new System.Drawing.Bitmap(ms))result.Icon=Render.ExportGame(img,mode,out result.Preview);
- return result;}
+ IconQuality.CheckIco(result.Icon,mode=="c");return result;}
  }finally{gameLock.Release();}}
 }
