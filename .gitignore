@@ -1,0 +1,16 @@
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vs/
+.idea/
+bin/
+obj/
+work/
+*.exe
+*.pdb
+*.user
+*.lnk
+*.dat
+.env
+.env.*
+rules.xml
