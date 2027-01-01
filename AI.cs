@@ -53,7 +53,7 @@ partial class Studio {
  Action<byte[]> show=bytes=>{var img=ValidateArt(bytes);string warning=IconQuality.Source(img,a.game);bool circle=false;string file;if(a.game){using(var m=new MemoryStream(PngData(src)))using(var original=new System.Drawing.Bitmap(m))using(var r=new MemoryStream(bytes))using(var edited=new System.Drawing.Bitmap(r)){byte[] preview;string shape=Render.Choose(original);circle=shape=="c";file=SaveGame(Render.ExportGame(edited,shape,out preview));}}else file=EncodeIcon(img);IconQuality.CheckIco(File.ReadAllBytes(file),circle);var big=Bitmap(file,256);if(big==null)throw new Exception("图标编码失败");candidate=file;pics[4].Source=big;pics[5].Source=Bitmap(file,32);save.IsEnabled=use.IsEnabled=true;message.Text="已检查 10 种尺寸   ·   16 至 256 px   "+warning;};
  message.Text="等待生成或导入";
  var import=Btn("导入 PNG",()=>{var f=new Microsoft.Win32.OpenFileDialog{Filter="PNG|*.png"};if(f.ShowDialog(dlg)==true)show(File.ReadAllBytes(f.FileName));});
- var run=Btn("开始重绘",()=>{},true);actions.Children.Add(run);actions.Children.Add(import);actions.Children.Add(save);actions.Children.Add(use);
+ var run=Btn("开始重绘",()=>{},true);actions.Children.Add(run);actions.Children.Add(import);actions.Children.Add(save);actions.Children.Add(use);actions.Children.Add(Btn("贡献图标",()=>{if(candidate!=null&&running==null)Contribute(dlg,name,File.ReadAllBytes(candidate));else message.Text="请先生成或导入图标";}));
  run.Click+=async(o,e)=>{
  if(running!=null){running.Cancel();return;}
  var cfg=api;bool cloud=cfg.Kind!=0;

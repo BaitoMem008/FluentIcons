@@ -59,7 +59,7 @@ partial class Studio {
  if(img!=null)stack.Children.Add(new Image{Source=img,Height=142,Width=142,Stretch=Stretch.Uniform});else stack.Children.Add(new Border{Height=142,Child=Label(i==0?"原图不可用":"尚无重绘稿",16)});
  var title=Label(i==0?"原图":a.game?mode==null?"无原图":mode:after==null?"待重绘":"重绘候选",14);title.TextAlignment=TextAlignment.Center;title.Margin=new Thickness(0,10,0,0);stack.Children.Add(title);
  pair.Children.Add(new Border{Background=Color("card"),CornerRadius=new CornerRadius(10),Margin=new Thickness(4),Child=stack});}
- var foot=new WrapPanel();root.Children.Add(foot);bool pick=false;
+ var foot=new WrapPanel();root.Children.Add(foot);bool pick=false;if(a.game&&ico!=null&&!mode.Contains("待重绘"))foot.Children.Add(Btn("贡献图标",()=>Contribute(dlg,a.name,ico)));
  if(a.game&&mode!=null&&mode.Contains("待重绘"))foot.Children.Add(Btn("AI 重绘",()=>Redraw(a,dlg,src,after),true));if(after!=null)foot.Children.Add(Btn(a.game&&mode!=null&&mode.Contains("待重绘")?"仍选离线稿":"选择此款",()=>{a.next=a.game?SaveGame(ico):EncodeIcon(after);if(a.game)QueueGame(a,false);a.selected=true;dlg.Close();},true));
  if(!a.game){foot.Children.Add(Btn("AI 重绘",()=>Redraw(a,dlg,src,after),true));foot.Children.Add(Btn("图库与导入",()=>{pick=true;dlg.Close();},after==null));foot.Children.Add(Btn("导出重绘素材",()=>ExportArt(new[]{a})));}
  foot.Children.Add(Btn(a.game?"改为软件":"改为游戏",()=>{SetGame(a,!a.game);dlg.Close();}));

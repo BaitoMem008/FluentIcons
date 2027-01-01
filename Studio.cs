@@ -183,6 +183,11 @@ partial class Studio {
  static Image Pic(string f,int n){return new Image{Source=Bitmap(f,n*2),Height=n,Width=n,Stretch=Stretch.Uniform,ToolTip=f};}
  static void Library(){
  files=Directory.Exists(lib)?Directory.GetFiles(lib,"*.ico",SearchOption.AllDirectories).ToList():new List<string>();
+ if(Directory.Exists(OnlineDir)){
+ var known=new HashSet<string>(files.Select(x=>P.GetFileName(x)),StringComparer.OrdinalIgnoreCase);
+ foreach(var dir in new DirectoryInfo(OnlineDir).GetDirectories().OrderByDescending(x=>x.LastWriteTimeUtc))
+ foreach(var icon in Directory.GetFiles(dir.FullName,"*.ico"))if(known.Add(P.GetFileName(icon)))files.Add(icon);
+ }
  map.Clear();
 
 
@@ -407,7 +412,7 @@ partial class Studio {
  Action<bool> browse=islib=>{using(var dialog=new F.FolderBrowserDialog{SelectedPath=islib?lib:folder})if(dialog.ShowDialog()==F.DialogResult.OK){swap.IsChecked=fitUnknown.IsChecked=watch.IsChecked=false;if(islib)ChooseLibrary(dialog.SelectedPath);else folder=dialog.SelectedPath;Scan();}};
  libcount=Track(Label("",12,"#536574"));libcount.Margin=new Thickness(12,0,0,8);settings.Children.Add(libcount);
  foreach(var b in new[]{Cmd("\uE8B7","快捷方式目录",()=>browse(false)),Cmd("\uE91B","图标库目录",()=>browse(true))}){b.HorizontalContentAlignment=HorizontalAlignment.Left;b.Margin=new Thickness(0,0,0,4);b.Background=b.BorderBrush=Brushes.Transparent;settings.Children.Add(b);}
- watch=new CheckBox{Foreground=Color("#202020"),Content="自动修复图标",VerticalContentAlignment=VerticalAlignment.Center,Margin=new Thickness(12,12,0,4),ToolTip="运行时每 30 秒检查一次，仅修复本工具已应用的图标。"};swap=new CheckBox();fitUnknown=new CheckBox();settings.Children.Add(Btn("全局同步",GlobalSync,true));settings.Children.Add(Btn("重绘图标库",Gallery));settings.Children.Add(Btn("导出待重绘素材",()=>ExportArt(items.Where(x=>InGroup(x,2)))));settings.Children.Add(watch);
+ watch=new CheckBox{Foreground=Color("#202020"),Content="自动修复图标",VerticalContentAlignment=VerticalAlignment.Center,Margin=new Thickness(12,12,0,4),ToolTip="运行时每 30 秒检查一次，仅修复本工具已应用的图标。"};swap=new CheckBox();fitUnknown=new CheckBox();settings.Children.Add(Btn("全局同步",GlobalSync,true));settings.Children.Add(Btn("重绘图标库",Gallery));settings.Children.Add(Btn("在线图库",OnlineGallery));settings.Children.Add(Btn("导出待重绘素材",()=>ExportArt(items.Where(x=>InGroup(x,2)))));settings.Children.Add(watch);
  var main=new DockPanel();root.Children.Add(new Border{Background=Color("surface"),CornerRadius=new CornerRadius(8,0,0,0),Child=main});var top=new StackPanel{Margin=new Thickness(0,0,12,20)};DockPanel.SetDock(top,Dock.Top);main.Children.Add(top);
  var head=new DockPanel();materialButton=Cmd("\uE790","外观",Look);materialButton.Height=36;materialButton.Margin=new Thickness(8,0,0,0);DockPanel.SetDock(materialButton,Dock.Right);head.Children.Add(materialButton);var refresh=Cmd("\uE72C","",()=>{cache.Clear();Scan();});refresh.ToolTip="重新扫描";refresh.Height=36;refresh.Margin=new Thickness(8,0,0,0);DockPanel.SetDock(refresh,Dock.Right);head.Children.Add(refresh);
  search=new TextBox();search.TextChanged+=(o,e)=>{scroll.ScrollToTop();Draw();};var box=SearchBox(search,"搜索应用");DockPanel.SetDock(box,Dock.Right);head.Children.Add(box);
