@@ -76,16 +76,31 @@ assert(report.edgeRatio<=0.2,'edgeRatio')
 const md=formatPrecheck('Icons/微信.ico','abc123',b)
 assert(md.includes('<!-- fluent-icon-precheck:abc123 -->')&&md.includes('ICO 结构'))
 const posted=[]
+const spoofed=[{user:{login:'attacker',type:'User'},body:'<!-- fluent-icon-precheck:sha9 --> fake'}]
 async function mockPrecheck(path,body,method){
   if(path==='pulls/9')return {...pr,head:{...pr.head,sha:'sha9'}}
   if(path==='pulls/9/files')return [{filename:'Icons/New.ico',status:'added',sha:'blob'}]
-  if(path==='issues/9/comments?per_page=100')return posted.map(text=>({body:text}))
+  if(path==='issues/9/comments?per_page=100&page=1')return spoofed.concat(posted)
   if(path==='git/trees/sha9?recursive=1')return {truncated:false,tree:[{path:'Icons/New.ico',mode:'100644',sha:'blob',size:b.length}]}
   if(path==='git/blobs/blob')return {content:b.toString('base64')}
-  if(path==='issues/9/comments'&&method==='POST'){posted.push(body.body);return {id:1}}
+  if(path==='issues/9/comments'&&method==='POST'){posted.push({user:{login:'github-actions[bot]',type:'Bot'},body:body.body});return {id:1}}
   assert.fail(path)
 }
 assert.equal(await precheckPR(9,mockPrecheck),true)
 assert.equal(await precheckPR(9,mockPrecheck),false)
 assert.equal(posted.length,1)
+
+// Verify pagination when the bot's precheck comment is on page 2 (comment #101+)
+const filler=Array.from({length:100},(_,i)=>({user:{login:'user'+i,type:'User'},body:'hi'}))
+let page2Posts=0
+async function mockPaginated(path,body,method){
+  if(path==='pulls/10')return {...pr,head:{...pr.head,sha:'sha10'}}
+  if(path==='pulls/10/files')return [{filename:'Icons/New.ico',status:'added',sha:'blob'}]
+  if(path==='issues/10/comments?per_page=100&page=1')return filler
+  if(path==='issues/10/comments?per_page=100&page=2')return [{user:{login:'github-actions[bot]',type:'Bot'},body:'<!-- fluent-icon-precheck:sha10 -->'}]
+  if(path==='issues/10/comments'&&method==='POST'){page2Posts++;return {id:2}}
+  assert.fail(path)
+}
+assert.equal(await precheckPR(10,mockPaginated),false)
+assert.equal(page2Posts,0)
 console.log('Icon intake tests passed')

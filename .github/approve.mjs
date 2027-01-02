@@ -152,14 +152,23 @@ function matchingEntries(tree,filename){
   return tree.tree.filter(e=>e.path.toLowerCase()===filename.toLowerCase())
 }
 
+const BOT_LOGIN='github-actions[bot]'
+async function hasBotPrecheck(number,marker,request){
+  for(let page=1;;page++){
+    const comments=await request('issues/'+number+'/comments?per_page=100&page='+page)
+    check(Array.isArray(comments),'invalid comments')
+    if(comments.some(c=>c&&c.user&&c.user.login===BOT_LOGIN&&c.user.type==='Bot'&&typeof c.body==='string'&&c.body.includes(marker)))return true
+    if(comments.length<100)return false
+  }
+}
+
 export async function precheckPR(number,request=api){
   const url='pulls/'+number,pr=await request(url)
   if(pr.draft||pr.commits!==1||pr.changed_files!==1)return false
   const files=await request(url+'/files')
   if(!isValidIconPR(pr,files))return false
-  const comments=await request('issues/'+number+'/comments?per_page=100')
   const marker=`<!-- fluent-icon-precheck:${pr.head.sha} -->`
-  if(Array.isArray(comments)&&comments.some(c=>typeof c.body==='string'&&c.body.includes(marker)))return false
+  if(await hasBotPrecheck(number,marker,request))return false
   const file=files[0],tree=await request('git/trees/'+pr.head.sha+'?recursive=1')
   const entries=matchingEntries(tree,file.filename)
   check(entries.length===1&&entries[0].mode==='100644'&&entries[0].sha===file.sha&&entries[0].size<=1048576,'duplicate or invalid file')
