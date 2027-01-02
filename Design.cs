@@ -1,7 +1,7 @@
 ﻿using System;using System.IO;using System.Linq;using System.Collections.Generic;using System.Windows;using System.Windows.Controls;using System.Windows.Media;using System.Windows.Media.Imaging;
 partial class Studio {
  static string OverrideFile(Item a){return Path.Combine(data,"Types",BitConverter.ToString(System.Security.Cryptography.SHA256.Create().ComputeHash(System.Text.Encoding.UTF8.GetBytes(a.path)))+".txt");}
- static void SetGame(Item a,bool game){Directory.CreateDirectory(Path.Combine(data,"Types"));File.WriteAllText(OverrideFile(a),game?"game":"app");a.game=game;a.selected=false;a.next=game?null:Artwork(a);}
+ static void SetGame(Item a,bool game){Directory.CreateDirectory(Path.Combine(data,"Types"));File.WriteAllText(OverrideFile(a),game?"game":"app");a.game=game;a.selected=false;a.manual=false;a.next=game?null:Artwork(a);}
  static bool Game(Item a){
  var file=OverrideFile(a);if(File.Exists(file))return File.ReadAllText(file)=="game";
  if(new[]{"GTA V","GTA IV","ELDEN RING","PUBG","MiSide","Forza Horizon 6","Final Fantasy XV","Red Dead Redemption 2","STEINS;GATE","Escape from Duckov","Higurashi Ch.1"}.Contains(a.name,StringComparer.OrdinalIgnoreCase))return true;
@@ -60,10 +60,10 @@ partial class Studio {
  var title=Label(i==0?"原图":a.game?mode==null?"无原图":mode:after==null?"待重绘":"重绘候选",14);title.TextAlignment=TextAlignment.Center;title.Margin=new Thickness(0,10,0,0);stack.Children.Add(title);
  pair.Children.Add(new Border{Background=Color("card"),CornerRadius=new CornerRadius(10),Margin=new Thickness(4),Child=stack});}
  var foot=new WrapPanel();root.Children.Add(foot);bool pick=false;if(a.game&&ico!=null&&!mode.Contains("待重绘"))foot.Children.Add(Btn("贡献图标",()=>Contribute(dlg,a.name,ico)));
- if(a.game&&mode!=null&&mode.Contains("待重绘"))foot.Children.Add(Btn("AI 重绘",()=>Redraw(a,dlg,src,after),true));if(after!=null)foot.Children.Add(Btn(a.game&&mode!=null&&mode.Contains("待重绘")?"仍选离线稿":"选择此款",()=>{a.next=a.game?SaveGame(ico):EncodeIcon(after);if(a.game)QueueGame(a,false);a.selected=true;dlg.Close();},true));
+ if(a.game&&mode!=null&&mode.Contains("待重绘"))foot.Children.Add(Btn("AI 重绘",()=>Redraw(a,dlg,src,after),true));if(after!=null)foot.Children.Add(Btn(a.game&&mode!=null&&mode.Contains("待重绘")?"仍选离线稿":"选择此款",()=>{a.next=a.game?SaveGame(ico):EncodeIcon(after);if(a.game)QueueGame(a,false);a.selected=true;a.manual=true;dlg.Close();},true));
  if(!a.game){foot.Children.Add(Btn("AI 重绘",()=>Redraw(a,dlg,src,after),true));foot.Children.Add(Btn("图库与导入",()=>{pick=true;dlg.Close();},after==null));foot.Children.Add(Btn("导出重绘素材",()=>ExportArt(new[]{a})));}
  foot.Children.Add(Btn(a.game?"改为软件":"改为游戏",()=>{SetGame(a,!a.game);dlg.Close();}));
- if(a.next!=null)foot.Children.Add(Btn("取消建议",()=>{a.selected=false;a.next=null;dlg.Close();}));
+ if(a.next!=null)foot.Children.Add(Btn("取消建议",()=>{a.selected=false;a.manual=false;a.next=null;dlg.Close();}));
  dlg.ShowDialog();if(pick)Pick(a);}
  static void Gallery(){
  var dlg=new Window{Owner=win.IsVisible?win:null,Title="Fluent Icons · 重绘图标库",Width=Math.Min(960,SystemParameters.WorkArea.Width),Height=Math.Min(740,SystemParameters.WorkArea.Height),FontFamily=win.FontFamily,FontSize=14,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Color("#F6F7F9")};BindTheme(dlg);

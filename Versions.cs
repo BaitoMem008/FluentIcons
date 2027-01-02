@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -140,13 +140,20 @@ partial class Studio {
             if(String.IsNullOrWhiteSpace(path)||!Path.IsPathRooted(path)||path.StartsWith("\\",StringComparison.Ordinal))return false;
             string full=Path.GetFullPath(path),root=Path.GetPathRoot(full);
             if(String.IsNullOrEmpty(root)||root.StartsWith("\\\\",StringComparison.Ordinal)||new DriveInfo(root).DriveType!=DriveType.Fixed)return false;
-            // FileVersionInfo can access network-backed paths. Inspect only existing files on
-            // fixed local volumes and reject junctions/symlinks anywhere in the path.
-            var info=new FileInfo(full);
-            if(!info.Exists||info.Attributes.HasFlag(FileAttributes.ReparsePoint))return false;
-            var directory=info.Directory;
-            while(directory!=null){if(directory.Attributes.HasFlag(FileAttributes.ReparsePoint))return false;directory=directory.Parent;}
-            return true;
+            // FileVersionInfo can access network-backed paths. Walk from the fixed volume root
+            // segment by segment so junctions/symlinks are rejected before touching any child.
+            var parts=full.Substring(root.Length).Split(new[]{Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar},StringSplitOptions.RemoveEmptyEntries);
+            if(parts.Length==0)return false;
+            if((File.GetAttributes(root)&FileAttributes.ReparsePoint)!=0)return false;
+            string current=root;
+            for(int i=0;i<parts.Length-1;i++){
+                current=Path.Combine(current,parts[i]);
+                var attrs=File.GetAttributes(current);
+                if((attrs&FileAttributes.ReparsePoint)!=0||(attrs&FileAttributes.Directory)==0)return false;
+            }
+            current=Path.Combine(current,parts[parts.Length-1]);
+            var fileAttrs=File.GetAttributes(current);
+            return (fileAttrs&FileAttributes.ReparsePoint)==0&&(fileAttrs&FileAttributes.Directory)==0;
         }catch{return false;}
     }
     static string FindOnline(Item item,Dictionary<string,GitInfo> catalog){
@@ -217,6 +224,10 @@ partial class Studio {
     }
     static void RefreshVersionItems(){
         foreach(var a in items.Where(x=>!x.game)){
+            if(a.manual){
+                if(a.next!=null&&File.Exists(a.next))continue;
+                a.manual=false;
+            }
             if(a.selected)continue;
             if(a.next!=null&&!Managed(a.next)&&!IsPackFile(a.next,packVersions))continue;
             a.next=null;

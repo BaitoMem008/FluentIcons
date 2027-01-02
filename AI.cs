@@ -47,7 +47,7 @@ partial class Studio {
  foreach(var input in new Control[]{prompt}){input.Background=Color("card");input.Foreground=Color("#202020");input.BorderBrush=Color("#536574");}var message=Label("",13,"#536574");message.TextWrapping=TextWrapping.Wrap;message.Margin=new Thickness(0,8,0,10);root.Children.Add(message);
  var actions=new WrapPanel();root.Children.Add(actions);
  string candidate=null;CancellationTokenSource running=null;
- var use=Btn("选用重绘稿",()=>{a.next=Remember(a,candidate);if(a.game)QueueGame(a,false);a.selected=true;a.reason="AI 重绘";dlg.Close();owner.Close();},true);
+ var use=Btn("选用重绘稿",()=>{a.next=Remember(a,candidate);if(a.game)QueueGame(a,false);a.selected=true;a.manual=true;a.reason="AI 重绘";dlg.Close();owner.Close();},true);
  var save=Btn("导出 ICO",()=>{var f=new Microsoft.Win32.SaveFileDialog{Filter="多尺寸 ICO|*.ico",FileName=name+"-Fluent.ico"};if(f.ShowDialog(dlg)==true)File.Copy(candidate,f.FileName,true);});
  save.IsEnabled=use.IsEnabled=false;
  Action<byte[]> show=bytes=>{var img=ValidateArt(bytes);string warning=IconQuality.Source(img,a.game);bool circle=false;string file;if(a.game){using(var m=new MemoryStream(PngData(src)))using(var original=new System.Drawing.Bitmap(m))using(var r=new MemoryStream(bytes))using(var edited=new System.Drawing.Bitmap(r)){byte[] preview;string shape=Render.Choose(original);circle=shape=="c";file=SaveGame(Render.ExportGame(edited,shape,out preview));}}else file=EncodeIcon(img);IconQuality.CheckIco(File.ReadAllBytes(file),circle);var big=Bitmap(file,256);if(big==null)throw new Exception("图标编码失败");candidate=file;pics[4].Source=big;pics[5].Source=Bitmap(file,32);save.IsEnabled=use.IsEnabled=true;message.Text="已检查 10 种尺寸   ·   16 至 256 px   "+warning;};

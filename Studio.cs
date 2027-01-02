@@ -19,7 +19,7 @@ partial class Studio {
  static List<string> files=new List<string>();static List<Item> items=new List<Item>();
  static Dictionary<string,string> map=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
  static Dictionary<string,BitmapSource> cache=new Dictionary<string,BitmapSource>();
- class Item {public string autoTarget;public string path,name,old,icon,next,reason;public bool selected,game,queued;}
+ class Item {public string autoTarget;public string path,name,old,icon,next,reason;public bool selected,manual,game,queued;}
  [DllImport("shell32.dll",CharSet=CharSet.Unicode)]static extern void SHChangeNotify(int e,int f,string p,IntPtr z);
  [DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern uint PrivateExtractIcons(string file,int index,int w,int h,out IntPtr icon,IntPtr ids,uint count,uint flags);
  [DllImport("user32.dll")]static extern bool DestroyIcon(IntPtr h);
@@ -289,13 +289,13 @@ partial class Studio {
  BindTheme(dlg);var root=new DockPanel{Margin=new Thickness(24),Background=Color("surface")};dlg.Content=root;var q=new TextBox();var list=new WrapPanel();var header=new StackPanel();
  var head=new DockPanel();var current=Pic(a.icon,40);current.Margin=new Thickness(0,0,12,0);head.Children.Add(current);var title=Track(Label(a.name,22));title.FontWeight=FontWeights.SemiBold;head.Children.Add(title);header.Children.Add(head);
  var norm=new CheckBox{Foreground=Color("#202020"),Content="统一留白至 91%",VerticalContentAlignment=VerticalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,16,0)};
- Action<string> choose=f=>{if(Bitmap(f,128)==null)throw new Exception("图标不可用");a.reason="手动选择";a.next=norm.IsChecked==true||f.EndsWith(".png",StringComparison.OrdinalIgnoreCase)?Normalize(f):f;a.selected=true;dlg.Close();};
+ Action<string> choose=f=>{if(Bitmap(f,128)==null)throw new Exception("图标不可用");a.reason="手动选择";a.next=norm.IsChecked==true||f.EndsWith(".png",StringComparison.OrdinalIgnoreCase)?Normalize(f):f;a.selected=true;a.manual=true;dlg.Close();};
  var opts=new DockPanel{Margin=new Thickness(0,20,0,16)};
  var import=Cmd("\uE8E5","导入 ICO / PNG",()=>{var f=new Microsoft.Win32.OpenFileDialog{Filter="图标|*.ico;*.png"};if(f.ShowDialog()==true)choose(f.FileName);});
  import.Margin=new Thickness(12,0,0,0);DockPanel.SetDock(import,Dock.Right);opts.Children.Add(import);opts.Children.Add(SearchBox(q,"搜索重绘图标或软件名称"));header.Children.Add(opts);
  DockPanel.SetDock(header,Dock.Top);root.Children.Add(header);
  var bottom=new WrapPanel{Margin=new Thickness(0,16,0,0)};bottom.Children.Add(norm);
- var cancel=Btn("取消此项更改",()=>{a.next=null;a.selected=false;dlg.Close();});cancel.IsEnabled=a.next!=null;bottom.Children.Add(cancel);
+ var cancel=Btn("取消此项更改",()=>{a.next=null;a.selected=false;a.manual=false;dlg.Close();});cancel.IsEnabled=a.next!=null;bottom.Children.Add(cancel);
  DockPanel.SetDock(bottom,Dock.Bottom);root.Children.Add(bottom);
  var pager=new DockPanel{Margin=new Thickness(0,12,0,0)};DockPanel.SetDock(pager,Dock.Bottom);root.Children.Add(pager);
  var sv=Scroller(list);root.Children.Add(sv);

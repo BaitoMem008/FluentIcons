@@ -35,10 +35,24 @@ partial class Studio {
             InstallBatch(new[]{second},get,CancellationToken.None).GetAwaiter().GetResult();
             Library();AssertVersion(fetched==3&&Lookup("微信")!=previous,"cache reuse");
             var manual=Path.Combine(lib,"manual-selection.ico");File.WriteAllBytes(manual,a);
-            app.next=manual;app.selected=true;RefreshVersionItems();
-            AssertVersion(app.next==manual&&app.selected,"refresh replaced a manually selected icon");
+            app.next=manual;app.selected=true;app.manual=true;RefreshVersionItems();
+            AssertVersion(app.next==manual&&app.selected&&app.manual,"refresh replaced a manually selected icon");
+            var onlineManual=Lookup("微信");
+            app.next=onlineManual;app.manual=true;app.selected=false;RefreshVersionItems();
+            AssertVersion(app.next==onlineManual&&!app.selected&&app.manual,"refresh cleared unchecked manually selected online icon");
+            app.manual=false;
             AssertVersion(!IsSafeMetadataPath(@"\\server\share\app.exe"),"network path allowed for metadata inspection");
             AssertVersion(!IsSafeMetadataPath(Path.Combine(data,"missing.exe")),"missing executable allowed for metadata inspection");
+            var realDir=Path.Combine(data,"realdir");Directory.CreateDirectory(realDir);
+            var realExe=Path.Combine(realDir,"app.exe");File.WriteAllBytes(realExe,new byte[]{0x4D,0x5A});
+            AssertVersion(IsSafeMetadataPath(realExe),"real local executable rejected");
+            var junctionDir=Path.Combine(data,"juncdir");
+            var proc=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe","/c mklink /J \""+junctionDir+"\" \""+realDir+"\""){UseShellExecute=false,CreateNoWindow=true});
+            proc.WaitForExit();
+            if(proc.ExitCode==0){
+                AssertVersion(!IsSafeMetadataPath(Path.Combine(junctionDir,"app.exe")),"junction parent allowed for metadata inspection");
+                Directory.Delete(junctionDir);
+            }
             app.old=previous+",0";SuggestVersion(app);AssertVersion(app.next==Lookup("微信"),"update suggestion");
             RevertBatch();Library();AssertVersion(Lookup("微信")==previous,"rollback");
             RevertBatch();Library();AssertVersion(Lookup("微信")==null,"initial rollback");
