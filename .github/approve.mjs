@@ -152,12 +152,13 @@ function matchingEntries(tree,filename){
   return tree.tree.filter(e=>e.path.toLowerCase()===filename.toLowerCase())
 }
 
-const BOT_LOGIN='github-actions[bot]'
+const BOT_LOGIN='github-actions[bot]',BOT_ID=41898282
 async function hasBotPrecheck(number,marker,request){
   for(let page=1;;page++){
     const comments=await request('issues/'+number+'/comments?per_page=100&page='+page)
     check(Array.isArray(comments),'invalid comments')
-    if(comments.some(c=>c&&c.user&&c.user.login===BOT_LOGIN&&c.user.type==='Bot'&&typeof c.body==='string'&&c.body.includes(marker)))return true
+    if(comments.some(c=>c?.user?.id===BOT_ID&&c.user.login===BOT_LOGIN&&c.user.type==='Bot'&&
+      typeof c.body==='string'&&c.body.split(/\r?\n/,1)[0]===marker))return true
     if(comments.length<100)return false
   }
 }
