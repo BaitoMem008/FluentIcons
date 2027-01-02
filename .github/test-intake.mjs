@@ -1,5 +1,5 @@
 import {crc32,deflateSync,inflateSync} from 'node:zlib'
-import {eligible,validateICO,processPR} from './approve.mjs'
+import {eligible,validateICO,inspectICO,formatPrecheck,precheckPR,processPR} from './approve.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 const pr={state:'open',base:{ref:'main'},head:{ref:'icon/'+'a'.repeat(32),sha:'abc'},user:{login:'author'},commits:1,changed_files:1}
@@ -70,4 +70,22 @@ await assert.rejects(processPR(1,mock),/duplicate on main/)
 for(main of [{truncated:true,tree:[]},{tree:[]},{truncated:false}])
   await assert.rejects(processPR(2,mock),/incomplete tree/)
 assert.deepEqual(merged,[1])
+const report=inspectICO(b)
+assert(report.boundsPct>=80&&report.boundsPct<=96,'boundsPct')
+assert(report.edgeRatio<=0.2,'edgeRatio')
+const md=formatPrecheck('Icons/微信.ico','abc123',b)
+assert(md.includes('<!-- fluent-icon-precheck:abc123 -->')&&md.includes('ICO 结构'))
+const posted=[]
+async function mockPrecheck(path,body,method){
+  if(path==='pulls/9')return {...pr,head:{...pr.head,sha:'sha9'}}
+  if(path==='pulls/9/files')return [{filename:'Icons/New.ico',status:'added',sha:'blob'}]
+  if(path==='issues/9/comments?per_page=100')return posted.map(text=>({body:text}))
+  if(path==='git/trees/sha9?recursive=1')return {truncated:false,tree:[{path:'Icons/New.ico',mode:'100644',sha:'blob',size:b.length}]}
+  if(path==='git/blobs/blob')return {content:b.toString('base64')}
+  if(path==='issues/9/comments'&&method==='POST'){posted.push(body.body);return {id:1}}
+  assert.fail(path)
+}
+assert.equal(await precheckPR(9,mockPrecheck),true)
+assert.equal(await precheckPR(9,mockPrecheck),false)
+assert.equal(posted.length,1)
 console.log('Icon intake tests passed')
