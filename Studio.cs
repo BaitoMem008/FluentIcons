@@ -19,7 +19,7 @@ partial class Studio {
  static List<string> files=new List<string>();static List<Item> items=new List<Item>();
  static Dictionary<string,string> map=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
  static Dictionary<string,BitmapSource> cache=new Dictionary<string,BitmapSource>();
- class Item {public string autoTarget;public string path,name,old,icon,next,reason;public bool selected,game,queued;}
+ class Item {public string autoTarget;public string path,name,old,icon,next,reason;public bool selected,manual,game,queued;}
  [DllImport("shell32.dll",CharSet=CharSet.Unicode)]static extern void SHChangeNotify(int e,int f,string p,IntPtr z);
  [DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern uint PrivateExtractIcons(string file,int index,int w,int h,out IntPtr icon,IntPtr ids,uint count,uint flags);
  [DllImport("user32.dll")]static extern bool DestroyIcon(IntPtr h);
@@ -183,16 +183,12 @@ partial class Studio {
  static Image Pic(string f,int n){return new Image{Source=Bitmap(f,n*2),Height=n,Width=n,Stretch=Stretch.Uniform,ToolTip=f};}
  static void Library(){
  files=Directory.Exists(lib)?Directory.GetFiles(lib,"*.ico",SearchOption.AllDirectories).ToList():new List<string>();
- if(Directory.Exists(OnlineDir)){
- var known=new HashSet<string>(files.Select(x=>P.GetFileName(x)),StringComparer.OrdinalIgnoreCase);
- foreach(var dir in new DirectoryInfo(OnlineDir).GetDirectories().OrderByDescending(x=>x.LastWriteTimeUtc))
- foreach(var icon in Directory.GetFiles(dir.FullName,"*.ico"))if(known.Add(P.GetFileName(icon)))files.Add(icon);
- }
+ AppendOnline();
  map.Clear();
 
 
  foreach(var f in files){var k=P.GetFileNameWithoutExtension(f).Replace(".icon","");if(!map.ContainsKey(k))map[k]=f;}
- if(File.Exists(data+"/rules.xml"))foreach(var x in XElement.Load(data+"/rules.xml").Elements())map[(string)x.Attribute("name")]=(string)x.Attribute("file");
+ if(File.Exists(data+"/rules.xml"))foreach(var x in XElement.Load(data+"/rules.xml").Elements())map[(string)x.Attribute("name")]=UpdatedPath((string)x.Attribute("file"));
  }
  static string Read(string path,out string display){
  dynamic l=shell.CreateShortcut(path);try{string old=l.IconLocation;display=string.IsNullOrWhiteSpace(old)||old.StartsWith(",")?(string)l.TargetPath:old;return old;}finally{Marshal.ReleaseComObject(l);}}
@@ -223,7 +219,7 @@ partial class Studio {
  groups+="|HWiNFO=HWiNFO®,HWiNFO64,HWiNFO32|Keeper Password Manager=Keeper® Password Manager|火绒安全软件=HipsMain,Huorong|雷神加速器=Leigod,Leigod Accelerator|AK加速器=AKAccelerator|Geek Uninstaller=Geek 卸载,geek";foreach(string group in groups.Split('|')){var pair=group.Split('=');foreach(var alias in pair[1].Split(','))aliases[alias]=pair[0];}
  foreach(var rule in Rules().Elements()){
  string target=(string)rule.Attribute("target"),icon=(string)rule.Attribute("file");
- if(!string.IsNullOrEmpty(target)&&!P.GetFileName(target).Equals("explorer.exe",StringComparison.OrdinalIgnoreCase)&&File.Exists(icon))learned[target]=icon;}}
+ if(!string.IsNullOrEmpty(target)&&!P.GetFileName(target).Equals("explorer.exe",StringComparison.OrdinalIgnoreCase)&&File.Exists(icon))learned[target]=UpdatedPath(icon);}}
  static string Lookup(string key){
  if(string.IsNullOrWhiteSpace(key))return null;string icon,alias;key=key.Trim();
  if(aliases.TryGetValue(key,out alias)&&map.TryGetValue(alias,out icon)&&File.Exists(icon))return icon;
@@ -231,7 +227,7 @@ partial class Studio {
  static string Match(Item a){
  dynamic l=shell.CreateShortcut(a.path);
  try{string target=l.TargetPath??"",args=l.Arguments??"";
- if(P.GetFileName(target).Equals("explorer.exe",StringComparison.OrdinalIgnoreCase))target=args.Trim().Trim('"');
+ if(P.GetFileName(target).Equals("explorer.exe",StringComparison.OrdinalIgnoreCase))target=args.Trim().Trim('"');if(!IsSafeMetadataPath(target))target="";
  if(target.Length>3&&target[1]==':'&&target.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)&&target.IndexOf('"')<0){
  string icon;if(learned.TryGetValue(target,out icon)){a.reason="已记住的程序路径";return icon;}
  var stem=P.GetFileNameWithoutExtension(target);
@@ -247,7 +243,7 @@ partial class Studio {
  foreach(var p in Directory.GetFiles(folder,"*.lnk")){
  try{var a=new Item{path=p,name=P.GetFileNameWithoutExtension(p)};a.old=Read(p,out a.icon);
  a.game=Game(a);a.queued=a.game&&File.Exists(OverrideFile(a)+".pending");string m=a.game?null:Artwork(a);if(m!=null&&File.Exists(m)&&!string.Equals(m+",0",a.old,StringComparison.OrdinalIgnoreCase)&&!File.Exists(a.old.Split(',')[0].EndsWith(".ico",StringComparison.OrdinalIgnoreCase)?a.old.Split(',')[0]:""))a.next=m;
- items.Add(a);}catch{errors++;}}
+ SuggestVersion(a);items.Add(a);}catch{errors++;}}
  items=items.OrderByDescending(a=>a.next!=null).ThenBy(a=>a.name).ToList();
  info.Text=folder+"     ·     "+items.Count+" 个快捷方式     ·     "+files.Count.ToString("N0")+" 个本地图标"+(errors>0?"     ·     "+errors+" 个读取失败":"");Draw();
  }
@@ -293,13 +289,13 @@ partial class Studio {
  BindTheme(dlg);var root=new DockPanel{Margin=new Thickness(24),Background=Color("surface")};dlg.Content=root;var q=new TextBox();var list=new WrapPanel();var header=new StackPanel();
  var head=new DockPanel();var current=Pic(a.icon,40);current.Margin=new Thickness(0,0,12,0);head.Children.Add(current);var title=Track(Label(a.name,22));title.FontWeight=FontWeights.SemiBold;head.Children.Add(title);header.Children.Add(head);
  var norm=new CheckBox{Foreground=Color("#202020"),Content="统一留白至 91%",VerticalContentAlignment=VerticalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,16,0)};
- Action<string> choose=f=>{if(Bitmap(f,128)==null)throw new Exception("图标不可用");a.reason="手动选择";a.next=norm.IsChecked==true||f.EndsWith(".png",StringComparison.OrdinalIgnoreCase)?Normalize(f):f;a.selected=true;dlg.Close();};
+ Action<string> choose=f=>{if(Bitmap(f,128)==null)throw new Exception("图标不可用");a.reason="手动选择";a.next=norm.IsChecked==true||f.EndsWith(".png",StringComparison.OrdinalIgnoreCase)?Normalize(f):f;a.selected=true;a.manual=true;dlg.Close();};
  var opts=new DockPanel{Margin=new Thickness(0,20,0,16)};
  var import=Cmd("\uE8E5","导入 ICO / PNG",()=>{var f=new Microsoft.Win32.OpenFileDialog{Filter="图标|*.ico;*.png"};if(f.ShowDialog()==true)choose(f.FileName);});
  import.Margin=new Thickness(12,0,0,0);DockPanel.SetDock(import,Dock.Right);opts.Children.Add(import);opts.Children.Add(SearchBox(q,"搜索重绘图标或软件名称"));header.Children.Add(opts);
  DockPanel.SetDock(header,Dock.Top);root.Children.Add(header);
  var bottom=new WrapPanel{Margin=new Thickness(0,16,0,0)};bottom.Children.Add(norm);
- var cancel=Btn("取消此项更改",()=>{a.next=null;a.selected=false;dlg.Close();});cancel.IsEnabled=a.next!=null;bottom.Children.Add(cancel);
+ var cancel=Btn("取消此项更改",()=>{a.next=null;a.selected=false;a.manual=false;dlg.Close();});cancel.IsEnabled=a.next!=null;bottom.Children.Add(cancel);
  DockPanel.SetDock(bottom,Dock.Bottom);root.Children.Add(bottom);
  var pager=new DockPanel{Margin=new Thickness(0,12,0,0)};DockPanel.SetDock(pager,Dock.Bottom);root.Children.Add(pager);
  var sv=Scroller(list);root.Children.Add(sv);
